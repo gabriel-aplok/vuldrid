@@ -1,0 +1,78 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Target -->
+    <TargetFrameworks>net10.0</TargetFrameworks>
+
+    <!-- Language / Compiler -->
+    <LangVersion>preview</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <!-- Build -->
+    <Configurations>Debug;Release</Configurations>
+    <DebugType>portable</DebugType>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+
+    <!-- Constants -->
+    <DefineConstants>$(DefineConstants);VALIDATE_USAGE</DefineConstants>
+
+    <!-- Documentation -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn Condition="'$(Configuration)' == 'Debug'">
+      $(NoWarn);1591
+    </NoWarn>
+
+    <!-- Package -->
+    <PackageId>Trenbankai.Vuldrid</PackageId>
+    <Version>1.0.3</Version>
+    <Title>Vuldrid</Title>
+    <Authors>gabriel-aplok</Authors>
+    <Company>gabriel-aplok</Company>
+
+    <Description>
+      lightweight cross-platform graphics library for .NET.
+    </Description>
+
+    <PackageTags>graphics;rendering;vulkan;opengl;gamedev</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+
+    <RepositoryUrl>
+      https://github.com/gabriel-aplok/vukium
+    </RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>
+      https://github.com/gabriel-aplok/vukium
+    </PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GeneratePackageOnBuild Condition="'$(Configuration)' == 'Release'"
+      >true</GeneratePackageOnBuild
+    >
+
+    <!-- NuGet -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <!-- SourceLink -->
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+    <!-- Packaging -->
+    <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Vk" Version="1.0.25" />
+    <PackageReference Include="Silk.NET.GLFW" Version="2.23.0" />
+    <PackageReference
+      Include="Microsoft.SourceLink.GitHub"
+      Version="10.0.203"
+      PrivateAssets="all"
+    />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,20 @@
+<Solution>
+  <Configurations>
+    <Configuration Name="Debug" />
+    <Configuration Name="Release" />
+  </Configurations>
+
+  <Platforms>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+  </Platforms>
+
+  <Projects>
+    <Project Path="Vuldrid/Vuldrid.csproj" />
+    <Project Path="Vuldrid.Sample/Vuldrid.Sample.csproj" />
+  </Projects>
+
+  <SolutionProperties>
+    <Property Name="Performance.HasPerformanceSessions" Value="true" />
+  </SolutionProperties>
+</Solution>
