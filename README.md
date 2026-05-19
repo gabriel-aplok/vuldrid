@@ -68,10 +68,9 @@ tested on:
 ## Roadmap
 
 - depth/stencil improvements
-- texture system
+- resource system
 - descriptor abstraction improvements
 - validation/debug utilities
-- multi-backend support (maybe, since its a fork of veldrid without the other backends)
 - better examples and documentation
 
 ## license
