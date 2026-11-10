@@ -164,15 +164,11 @@ public sealed unsafe class HelloWorld : IDisposable
 
     private void CreatePipeline()
     {
-        string shaderDirectory = Path.Combine(AppContext.BaseDirectory, "Assets", "Shaders");
+        string shaderPath = Path.Combine(AppContext.BaseDirectory, "Assets", "Shaders", "Shader.slang");
 
-        byte[] vertexShaderBytes = File.ReadAllBytes(
-            Path.Combine(shaderDirectory, "shader.vert.spv")
-        );
+        byte[] vertexShaderBytes = ShaderCompiler.CompileSpirv(shaderPath, "VSMain");
 
-        byte[] fragmentShaderBytes = File.ReadAllBytes(
-            Path.Combine(shaderDirectory, "shader.frag.spv")
-        );
+        byte[] fragmentShaderBytes = ShaderCompiler.CompileSpirv(shaderPath, "FSMain");
 
         Shader vertexShader = _factory.CreateShader(
             new ShaderDescription(ShaderStages.Vertex, vertexShaderBytes, "main")
