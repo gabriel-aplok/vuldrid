@@ -15,8 +15,14 @@ public sealed unsafe class HelloWorld : IDisposable
 {
     private const int WindowWidth = 1280;
     private const int WindowHeight = 720;
+    private const float FieldOfView = 60f * MathF.PI / 180f;
+    private const float NearPlane = 0.1f;
+    private const float FarPlane = 100f;
+    private const float CameraDistance = 3f;
+    private const float RotationSpeed = 60f * MathF.PI / 180f;
 
     private readonly Glfw _glfw;
+    private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
 
     private WindowHandle* _window;
 
@@ -26,6 +32,9 @@ public sealed unsafe class HelloWorld : IDisposable
 
     private DeviceBuffer _vertexBuffer = null!;
     private DeviceBuffer _indexBuffer = null!;
+    private DeviceBuffer _transformBuffer = null!;
+    private ResourceLayout _transformLayout = null!;
+    private ResourceSet _transformSet = null!;
 
     private Pipeline _pipeline = null!;
 
@@ -56,6 +65,7 @@ public sealed unsafe class HelloWorld : IDisposable
 
         GraphicsDeviceOptions options = new()
         {
+            Debug = true,
             PreferStandardClipSpaceYDirection = true,
             PreferDepthRangeZeroToOne = true,
         };
@@ -64,7 +74,7 @@ public sealed unsafe class HelloWorld : IDisposable
             (IntPtr)_window,
             WindowWidth,
             WindowHeight,
-            null,
+            PixelFormat.R16_UNorm,
             true
         );
 
@@ -81,69 +91,55 @@ public sealed unsafe class HelloWorld : IDisposable
     private void CreateResources()
     {
         CreateBuffers();
+        CreateTransformResources();
         CreatePipeline();
     }
 
     private void CreateBuffers()
     {
+        // six faces, four corners each, wound counter-clockwise as seen from outside
         Vertex[] vertices =
         [
-            // Front
+            // Front (+Z)
             new(new(-0.5f, -0.5f, 0.5f), RgbaFloat.Red),
-            new(new(0.5f, -0.5f, 0.5f), RgbaFloat.Green),
-            new(new(0.5f, 0.5f, 0.5f), RgbaFloat.Blue),
-            new(new(-0.5f, 0.5f, 0.5f), RgbaFloat.Yellow),
-            // Back
+            new(new(0.5f, -0.5f, 0.5f), RgbaFloat.Red),
+            new(new(0.5f, 0.5f, 0.5f), RgbaFloat.Red),
+            new(new(-0.5f, 0.5f, 0.5f), RgbaFloat.Red),
+            // Back (-Z)
+            new(new(0.5f, -0.5f, -0.5f), RgbaFloat.Green),
+            new(new(-0.5f, -0.5f, -0.5f), RgbaFloat.Green),
+            new(new(-0.5f, 0.5f, -0.5f), RgbaFloat.Green),
+            new(new(0.5f, 0.5f, -0.5f), RgbaFloat.Green),
+            // Top (+Y)
+            new(new(-0.5f, 0.5f, -0.5f), RgbaFloat.CornflowerBlue),
+            new(new(-0.5f, 0.5f, 0.5f), RgbaFloat.CornflowerBlue),
+            new(new(0.5f, 0.5f, 0.5f), RgbaFloat.CornflowerBlue),
+            new(new(0.5f, 0.5f, -0.5f), RgbaFloat.CornflowerBlue),
+            // Bottom (-Y)
             new(new(-0.5f, -0.5f, -0.5f), RgbaFloat.Cyan),
-            new(new(0.5f, -0.5f, -0.5f), RgbaFloat.Orange),
-            new(new(0.5f, 0.5f, -0.5f), RgbaFloat.White),
-            new(new(-0.5f, 0.5f, -0.5f), RgbaFloat.Black),
+            new(new(0.5f, -0.5f, -0.5f), RgbaFloat.Cyan),
+            new(new(0.5f, -0.5f, 0.5f), RgbaFloat.Cyan),
+            new(new(-0.5f, -0.5f, 0.5f), RgbaFloat.Cyan),
+            // Right (+X)
+            new(new(0.5f, -0.5f, -0.5f), RgbaFloat.Yellow),
+            new(new(0.5f, 0.5f, -0.5f), RgbaFloat.Yellow),
+            new(new(0.5f, 0.5f, 0.5f), RgbaFloat.Yellow),
+            new(new(0.5f, -0.5f, 0.5f), RgbaFloat.Yellow),
+            // Left (-X)
+            new(new(-0.5f, -0.5f, 0.5f), RgbaFloat.Grey),
+            new(new(-0.5f, 0.5f, 0.5f), RgbaFloat.Grey),
+            new(new(-0.5f, 0.5f, -0.5f), RgbaFloat.Grey),
+            new(new(-0.5f, -0.5f, -0.5f), RgbaFloat.Grey),
         ];
 
         ushort[] indices =
         [
-            // Front
-            0,
-            1,
-            2,
-            2,
-            3,
-            0,
-            // Back
-            5,
-            4,
-            7,
-            7,
-            6,
-            5,
-            // Left
-            4,
-            0,
-            3,
-            3,
-            7,
-            4,
-            // Right
-            1,
-            5,
-            6,
-            6,
-            2,
-            1,
-            // Top
-            3,
-            2,
-            6,
-            6,
-            7,
-            3,
-            // Bottom
-            4,
-            5,
-            1,
-            1,
-            0,
-            4,
+            0, 1, 2, 0, 2, 3, // Front
+            4, 5, 6, 4, 6, 7, // Back
+            8, 9, 10, 8, 10, 11, // Top
+            12, 13, 14, 12, 14, 15, // Bottom
+            16, 17, 18, 16, 18, 19, // Right
+            20, 21, 22, 20, 22, 23, // Left
         ];
 
         _vertexBuffer = _factory.CreateBuffer(
@@ -160,6 +156,29 @@ public sealed unsafe class HelloWorld : IDisposable
         );
 
         _graphicsDevice.UpdateBuffer(_indexBuffer, 0, indices);
+    }
+
+    private void CreateTransformResources()
+    {
+        _transformBuffer = _factory.CreateBuffer(
+            new BufferDescription(64, BufferUsage.UniformBuffer)
+        );
+
+        _transformLayout = _factory.CreateResourceLayout(
+            new ResourceLayoutDescription(
+                new ResourceLayoutElementDescription(
+                    "Frame",
+                    ResourceKind.UniformBuffer,
+                    ShaderStages.Vertex
+                )
+            )
+        );
+
+        _transformSet = _factory.CreateResourceSet(
+            new ResourceSetDescription(_transformLayout, _transformBuffer)
+        );
+
+        UpdateTransform();
     }
 
     private void CreatePipeline()
@@ -181,16 +200,16 @@ public sealed unsafe class HelloWorld : IDisposable
         GraphicsPipelineDescription pipelineDescription = new()
         {
             BlendState = BlendStateDescription.SingleOverrideBlend,
-            DepthStencilState = DepthStencilStateDescription.Disabled,
+            DepthStencilState = DepthStencilStateDescription.DepthOnlyLessEqual,
             RasterizerState = new RasterizerStateDescription(
-                FaceCullMode.None,
+                FaceCullMode.Back,
                 PolygonFillMode.Solid,
-                FrontFace.Clockwise,
+                FrontFace.CounterClockwise,
                 depthClipEnabled: true,
                 scissorTestEnabled: false
             ),
             PrimitiveTopology = PrimitiveTopology.TriangleList,
-            ResourceLayouts = [],
+            ResourceLayouts = [_transformLayout],
             ShaderSet = new ShaderSetDescription(
                 [
                     new VertexLayoutDescription(
@@ -209,6 +228,26 @@ public sealed unsafe class HelloWorld : IDisposable
         fragmentShader.Dispose();
     }
 
+    private void UpdateTransform()
+    {
+        float angle = (float)(_clock.Elapsed.TotalSeconds * RotationSpeed);
+
+        Matrix4x4 model =
+            Matrix4x4.CreateRotationX(angle * 0.6f) * Matrix4x4.CreateRotationY(angle);
+        Matrix4x4 view = Matrix4x4.CreateTranslation(0f, 0f, -CameraDistance);
+        Matrix4x4 projection = Matrix4x4.CreatePerspectiveFieldOfView(
+            FieldOfView,
+            (float)WindowWidth / WindowHeight,
+            NearPlane,
+            FarPlane
+        );
+
+        // row-major c# matrix, rows uploaded as four plain float4s
+        Matrix4x4 transform = model * view * projection;
+
+        _graphicsDevice.UpdateBuffer(_transformBuffer, 0, ref transform);
+    }
+
     private void MainLoop()
     {
         while (!_glfw.WindowShouldClose(_window))
@@ -221,12 +260,16 @@ public sealed unsafe class HelloWorld : IDisposable
 
     private void Draw()
     {
+        UpdateTransform();
+
         _commandList.Begin();
         _commandList.SetFramebuffer(_graphicsDevice.MainSwapchain.Framebuffer);
         _commandList.SetViewport(0, new Viewport(0, 0, WindowWidth, WindowHeight, 0, 1));
         _commandList.SetScissorRect(0, 0, 0, WindowWidth, WindowHeight);
         _commandList.ClearColorTarget(0, RgbaFloat.Black);
+        _commandList.ClearDepthStencil(1f);
         _commandList.SetPipeline(_pipeline);
+        _commandList.SetGraphicsResourceSet(0, _transformSet);
         _commandList.SetVertexBuffer(0, _vertexBuffer);
         _commandList.SetIndexBuffer(_indexBuffer, IndexFormat.UInt16);
         _commandList.DrawIndexed(
@@ -253,6 +296,9 @@ public sealed unsafe class HelloWorld : IDisposable
 
         _vertexBuffer.Dispose();
         _indexBuffer.Dispose();
+        _transformBuffer.Dispose();
+        _transformLayout.Dispose();
+        _transformSet.Dispose();
 
         _commandList.Dispose();
 
